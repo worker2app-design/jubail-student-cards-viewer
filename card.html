@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>بطاقة الطالب - متوسطة الجبيل</title>
+  <style>
+    body { margin: 0; background: #f3f4f6; font-family: Tahoma, Arial, sans-serif; }
+    .toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 18px; background: #0f172a; color: #fff;
+    }
+    .toolbar button {
+      padding: 8px 14px; border: 0; border-radius: 6px;
+      background: #2563eb; color: #fff; cursor: pointer; font-weight: bold;
+    }
+    #card-container { max-width: 960px; margin: 20px auto; background: #fff; padding: 16px; border-radius: 10px; }
+    .status { text-align: center; padding: 40px; color: #334155; }
+    @media print { .toolbar { display: none; } #card-container { margin: 0; padding: 0; box-shadow: none; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span>بطاقة الطالب الرقمية</span>
+    <button onclick="window.print()">طباعة / حفظ PDF</button>
+  </div>
+  <div id="card-container">
+    <div class="status" id="status">جاري تحميل البطاقة...</div>
+  </div>
+
+  <script>
+    const FIREBASE_PROJECT_ID = "jubail-student-cards";
+
+    (async function loadCard() {
+      const statusEl = document.getElementById("status");
+      const containerEl = document.getElementById("card-container");
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("id");
+
+      if (!id) {
+        statusEl.textContent = "معرّف البطاقة غير موجود في الرابط.";
+        return;
+      }
+
+      try {
+        const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/student_cards/${encodeURIComponent(id)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("لم يتم العثور على البطاقة.");
+
+        const data = await res.json();
+        const html = data?.fields?.html?.stringValue;
+        if (!html) throw new Error("محتوى البطاقة فارغ.");
+
+        const frame = document.createElement("iframe");
+        frame.style.width = "100%";
+        frame.style.minHeight = "1100px";
+        frame.style.border = "0";
+        containerEl.innerHTML = "";
+        containerEl.appendChild(frame);
+
+        const doc = frame.contentDocument || frame.contentWindow.document;
+        const resizeFrame = () => {
+          const h = Math.max(
+            doc.body ? doc.body.scrollHeight : 0,
+            doc.documentElement ? doc.documentElement.scrollHeight : 0
+          );
+          if (h > 0) frame.style.height = (h + 40) + "px";
+        };
+        frame.onload = resizeFrame;
+        doc.open();
+        doc.write(html);
+        doc.close();
+        setTimeout(resizeFrame, 150);
+        setTimeout(resizeFrame, 600);
+      } catch (err) {
+        statusEl.textContent = err.message || "تعذر تحميل البطاقة.";
+      }
+    })();
+  </script>
+</body>
+</html>
